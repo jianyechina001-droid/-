@@ -1,3 +1,2 @@
 @echo off
-cd /d "%~dp0"
-powershell.exe -NoProfile -Command "& ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path (Get-Location) 'start.ps1'))))"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0start.ps1"

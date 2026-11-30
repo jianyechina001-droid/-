@@ -10,7 +10,10 @@ export function validateBrand(raw){
  for(const [g,u]of Object.entries(raw.groupUrls||{})){if(!GROUPS.includes(g)||!u)continue;const valid=safeUrl(u);if(!sameBrand(valid,b))throw Error(g+'入口必须属于该品牌域名');b.groupUrls[g]=valid}
  return b;
 }
-export async function readBrands(bucket){const overrides=await readObjects(bucket,'brands/');const map=new Map(defaults().map(b=>[b.id,b]));for(const b of overrides)map.set(b.id,b);return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name))}
+export async function readBrands(bucket){const overrides=await readObjects(bucket,'brands/');const marker=await bucket.get('brand-list-policy.json');
+const clearedAt=marker?(await marker.json()).clearedAt:null;
+const map=new Map((clearedAt?[]:defaults()).map(b=>[b.id,b]));
+for(const b of overrides)if(!clearedAt||b.updatedAt>clearedAt)map.set(b.id,b);return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name))}
 export async function readObjects(bucket,prefix){const rows=[];let cursor;do{const list=await bucket.list({prefix,cursor});for(const v of list.objects){const item=await bucket.get(v.key);if(item)rows.push(await item.json())}cursor=list.truncated?list.cursor:undefined}while(cursor);return rows}
 export function parseBrandImport(content,format='auto'){
  if(typeof content!=='string'||content.length>800000)throw Error('文件内容为空或超过800KB');let rows=[];

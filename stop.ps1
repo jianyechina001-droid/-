@@ -1,4 +1,8 @@
-$root=(Get-Location).Path
-$expectedNode=Join-Path $root '.ai-runtime\node\node.exe'
-$targets=Get-CimInstance Win32_Process | Where-Object {($_.Name -eq 'node.exe' -and $_.ExecutablePath -eq $expectedNode -and $_.CommandLine -match 'tool[\\/]local.mjs') -or ($_.Name -eq 'python.exe' -and $_.ExecutablePath -eq (Join-Path $root '.ai-runtime\python\python.exe') -and $_.CommandLine.Contains('fashion_ranker.py')) -or ($_.ExecutablePath -and $_.ExecutablePath.StartsWith((Join-Path $root '.ai-runtime\ollama\'),[StringComparison]::OrdinalIgnoreCase))}
-foreach($item in $targets){Stop-Process -Id $item.ProcessId -ErrorAction SilentlyContinue}
+$ErrorActionPreference='Stop'
+$appRoot=[IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\')
+$node=Join-Path $appRoot '.ai-runtime\node\node.exe'
+if(Test-Path -LiteralPath $node){& $node (Join-Path $appRoot 'tool\stop-browser.mjs')}
+$allowed=@('node','python','ollama')
+foreach($process in (Get-Process -Name $allowed -ErrorAction SilentlyContinue)){
+ try{$exe=$process.Path;if($exe -and $exe.StartsWith($appRoot+'\',[StringComparison]::OrdinalIgnoreCase)){Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue}}catch{}
+}

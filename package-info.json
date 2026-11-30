@@ -1,0 +1,14 @@
+{
+  "version": "1.1.0-20261120",
+  "platform": "win32-x64",
+  "privateDataIncluded": false,
+  "browserSessionIncluded": false,
+  "modelWeightsIncluded": false,
+  "sourceIncluded": true,
+  "ports": [
+    4175,
+    11436
+  ],
+  "createdAt": "2026-11-20T11:00:46.559Z",
+  "distribution": "source"
+}

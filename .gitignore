@@ -8,3 +8,19 @@ node_modules/
 .env*
 *.log
 *.pid
+test-artifacts/
+__pycache__/
+*.pyc
+备份/
+brand-clear-backup-*/
+releases/
+*.exe
+*.dll
+*.zip
+*.tar
+*.tar.gz
+*.image
+*.sqlite*
+Cookies
+Login Data
+History

@@ -16,11 +16,15 @@ export async function stepJob(bucket,id,env,runner=searchBrand){
  if(!/^[a-zA-Z0-9-]{1,80}$/.test(id||''))throw Error('任务编号不正确');
  const key='records/'+id+'.json';const object=await bucket.get(key);if(!object)throw Error('任务不存在');const job=await object.json();if(job.kind!=='task'||!job.sources)throw Error('这条旧任务需要重新执行');
  if(['completed','paused'].includes(job.status))return {job};
+ if(env.browserPaused?.())return {job,busy:true,browserPaused:true};
  if(job.leaseUntil>Date.now())return {job,busy:true};
  const source=job.sources.find(s=>s.status==='pending'||s.status==='running');if(!source){job.status='completed';return {job:await putRecord(bucket,job)}}
- job.leaseUntil=Date.now()+90000;job.status='running';source.status='running';source.attempts++;job.updatedAt=new Date().toISOString();
+ job.leaseUntil=Date.now()+90000;job.leaseToken=crypto.randomUUID();job.status='running';source.status='running';source.attempts++;job.updatedAt=new Date().toISOString();
  const acquired=await bucket.put(key,JSON.stringify(job),{onlyIf:{etagMatches:object.etag}});if(!acquired)return {busy:true,job};
  const brands=await readBrands(bucket);const brand=brands.find(b=>b.id===source.brandId);
+ // A rendered brand search can outlast one HTTP request. Keep its ownership while it runs.
+ const heartbeat=env.renderBrandPage?setInterval(async()=>{try{const row=await bucket.get(key);if(!row)return;const current=await row.json();if(current.leaseToken!==job.leaseToken||current.status!=='running')return;current.leaseUntil=Date.now()+90000;await bucket.put(key,JSON.stringify(current),{onlyIf:{etagMatches:row.etag}})}catch{}},20000):null;
+ heartbeat?.unref?.();
  try{
   if(!brand)throw Error('品牌已移除，请更新来源');const result=await runner(brand,job.title,job.group,{...env,reservePaidCall:()=>reservePaidCall(bucket)},brands);const checked=result.items.map(p=>qualityCheck(p,job.title,job.group));source.excluded=checked.filter(p=>!p.accept).map(p=>p.reason);result.items=checked.filter(p=>p.accept).map(p=>p.item);
   source.method=result.method;source.errors=result.errors||[];source.requiresConnection=result.requiresConnection||false;
@@ -32,8 +36,9 @@ export async function stepJob(bucket,id,env,runner=searchBrand){
   }
   source.status=result.items.length?'completed':result.errors?.length?'failed':'empty';
   await bucket.put('health/'+brand.id+'.json',JSON.stringify({brandId:brand.id,status:source.status,method:source.method,count:result.items.length,errors:source.errors,checkedAt:new Date().toISOString(),query:job.title}));
- }catch(e){source.status='failed';source.errors=[e.message]}
- const fresh=await bucket.get(key);const current=await fresh.json();if(current.status==='paused')job.status='paused';else job.status=job.sources.some(s=>['pending','running'].includes(s.status))?'running':'completed';job.leaseUntil=0;
+ }catch(e){if(env.browserPaused?.()){source.status='pending';source.attempts=Math.max(0,source.attempts-1)}else{source.status='failed';source.errors=[e.message]}}
+ finally{if(heartbeat)clearInterval(heartbeat)}
+ const fresh=await bucket.get(key);const current=await fresh.json();if(current.leaseToken!==job.leaseToken)return {job:current,busy:true};if(current.status==='paused')job.status='paused';else job.status=job.sources.some(s=>['pending','running'].includes(s.status))?'running':'completed';job.leaseUntil=0;delete job.leaseToken;
  job.failures=job.sources.filter(s=>s.status==='failed').map(s=>({brandId:s.brandId,name:s.name,error:(s.errors||[]).join('；'),url:brands.find(b=>b.id===s.brandId)?.url||''}));
  return {job:await putRecord(bucket,job)};
 }

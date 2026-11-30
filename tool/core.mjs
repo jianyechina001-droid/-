@@ -57,13 +57,33 @@ export function safeUrl(input, allowedOnly=false, brands=BRANDS) {
 }
 export function textOnly(s=''){return String(s).replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim()}
 function meta(html,name){for(const m of html.matchAll(/<meta\b[^>]*>/gi)){const a=Object.fromEntries([...m[0].matchAll(/([\w:-]+)\s*=\s*["']([^"']*)["']/g)].map(x=>[x[1].toLowerCase(),x[2]]));if(a.property===name||a.name===name)return a.content||''}return ''}
+export function bestProductImage(html,url,seed){
+ if(!seed)return seed;
+ const asset=value=>{try{return decodeURIComponent(new URL(value,url).pathname.split('/').pop()).replace(/_(?:pico|icon|thumb|small|compact|medium|large|grande|\d+x\d*)(?=\.[a-z0-9]+$)/i,'')}catch{return ''}};
+ const wanted=asset(seed);if(!wanted)return seed;
+ const score=(value,width=0)=>{const u=new URL(value);return Number(u.searchParams.get('width')||u.searchParams.get('w'))||width||(/_(?:small|thumb|icon)\./i.test(u.pathname)?100:Number(u.pathname.match(/_(\d+)x\d*\./)?.[1])||1600)};
+ let best=seed,rank=score(seed);
+ const consider=(raw,width)=>{try{const value=safeUrl(new URL(raw.replaceAll('&amp;','&'),url).href);if(asset(value)!==wanted)return;const size=score(value,width);if(size>rank){best=value;rank=size}}catch{}};
+ for(const match of html.matchAll(/<img\b[^>]*>/gi)){
+  const attrs=Object.fromEntries([...match[0].matchAll(/([\w:-]+)\s*=\s*["']([^"']*)["']/g)].map(m=>[m[1].toLowerCase(),m[2]]));
+  for(const key of ['src','data-src'])if(attrs[key])consider(attrs[key],Number(attrs.width)||0);
+  for(const value of (attrs.srcset||attrs['data-srcset']||'').split(',')){const [raw,width]=value.trim().split(/\s+/);if(raw)consider(raw,Number(width?.replace(/w$/,''))||0)}
+ }
+ return best;
+}
 export function parsePage(html,url){
  const nodes=[];function walk(v){if(!v || typeof v!=='object')return;if(Array.isArray(v)){v.forEach(walk);return}if([v['@type']].flat().includes('Product'))nodes.push(v);if(v['@graph'])walk(v['@graph']);if(v.mainEntity)walk(v.mainEntity);}
  for(const m of html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)){try{walk(JSON.parse(m[1]))}catch{}}
  const p=nodes[0];const image=[p?.image].flat()[0];let imageUrl=typeof image==='object'?image?.url:image;
- imageUrl=imageUrl||meta(html,'og:image');try{imageUrl=imageUrl?safeUrl(new URL(imageUrl,url).href):''}catch{imageUrl=''}
+  const declaredProduct=meta(html,'og:type').trim().toLowerCase()==='product';
+ for(const candidate of [imageUrl,meta(html,'og:image:secure_url'),meta(html,'og:image')]){
+  imageUrl='';
+  if(!candidate)continue;
+  try{imageUrl=safeUrl(new URL(candidate,url).href);break}catch{}
+ }
+ imageUrl=bestProductImage(html,url,imageUrl);
  const brand=p?.brand; const name=textOnly(p?.name||meta(html,'og:title')||html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]||'未命名页面');
- return {title:name.slice(0,300),url,image:imageUrl,brand:typeof brand==='object'?brand?.name:(brand||BRANDS.find(b=>new URL(url).hostname.endsWith(new URL(b.url).hostname.replace(/^www\./,'')))?.name||''),description:textOnly(p?.description||meta(html,'description')||meta(html,'og:description')).slice(0,2500),material:textOnly(p?.material||''),isProduct:!!p,originalSeason:'未知'};
+ return {title:name.slice(0,300),url,image:imageUrl,brand:typeof brand==='object'?brand?.name:(brand||BRANDS.find(b=>new URL(url).hostname.endsWith(new URL(b.url).hostname.replace(/^www\./,'')))?.name||''),description:textOnly(p?.description||meta(html,'description')||meta(html,'og:description')).slice(0,2500),material:textOnly(p?.material||''),isProduct:!!p||(declaredProduct&&!!imageUrl),originalSeason:'未知'};
 }
 export async function fetchPage(url,fetcher=fetch,brands=BRANDS){
  let next=safeUrl(url,true,brands);
