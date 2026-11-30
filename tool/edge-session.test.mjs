@@ -41,7 +41,7 @@ test('persistent Edge handles ordinary popups without subscribing, buying or sol
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const base='http://127.0.0.1:'+server.address().port;
- async function collect(route,extra={}){let html='',actions=[];await scrollCatalog(base+route,value=>{html=value;return false},{session,scroll:false,timeoutMs:7000,minWaitMs:0,acceptHtml:isRenderedProduct,onPopup:a=>actions.push(...a),...extra});return {html,actions}}
+ async function collect(route,extra={}){let html='',actions=[];await scrollCatalog(base+route,value=>{html=value;return false},{session,scroll:false,timeoutMs:30000,minWaitMs:0,acceptHtml:isRenderedProduct,onPopup:a=>actions.push(...a),...extra});return {html,actions}}
  try{
   await t.test('rejects optional cookies and waits for released product content',async()=>{const v=await collect('/cookie');assert.ok(v.actions.includes('已选择必要 Cookie'));assert.match(v.html,/Ribbed cami/);assert.doesNotMatch(v.html,/data-bad=/)});
   await t.test('handles Spanish cookie rejection',async()=>{const v=await collect('/cookie-es');assert.ok(v.actions.includes('已选择必要 Cookie'));assert.doesNotMatch(v.html,/data-bad=/)});

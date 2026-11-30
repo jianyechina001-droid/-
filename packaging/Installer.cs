@@ -16,7 +16,7 @@ class Installer : Form {
   Application.Run(new Installer());return 0;
  }
  Installer(){
-  Text="款研 1.1.0 · 安装程序";ClientSize=new Size(590,280);StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;Font=new Font("Microsoft YaHei UI",10);
+  Text="款研 1.2.0 · 安装程序";ClientSize=new Size(590,280);StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;Font=new Font("Microsoft YaHei UI",10);
   var title=new Label{Text="款研 · 本地服装选款工作台",Left=24,Top=22,Width=540,Height=32,Font=new Font("Microsoft YaHei UI",15,FontStyle.Bold)};
   var description=new Label{Text="包含本地模型和运行环境。请选择安装目录，建议可用空间不少于 25GB。",Left=24,Top=64,Width=540,Height=44};
   destination.SetBounds(24,112,442,28);destination.Text=DefaultTarget();browse.Text="选择目录";browse.SetBounds(476,110,90,32);
