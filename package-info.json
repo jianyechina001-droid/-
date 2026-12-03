@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0-20261130",
+  "version": "1.2.1-20261201",
   "platform": "win32-x64",
   "privateDataIncluded": false,
   "browserSessionIncluded": false,
@@ -9,8 +9,9 @@
     4175,
     11436
   ],
-  "createdAt": "2026-11-20T11:00:46.559Z",
+  "createdAt": "2026-12-01",
   "distribution": "source",
   "maxBrandsPerJob": 200,
-  "styleKeywords": 36
+  "styleKeywords": 0,
+  "fabricKeywords": 83
 }
