@@ -1,4 +1,4 @@
-import {parseSearchIntent} from './intent.mjs';
+import {parseSearchIntent,SEARCH_FEATURES} from './intent.mjs';
 import {searchKeywords,parsePage,safeUrl,textOnly,bestProductImage} from './core.mjs';
 import {sameBrand,assertPublicHost} from './registry.mjs';
 import {classifyAudience,qualityCheck} from './quality.mjs';
@@ -150,6 +150,19 @@ async function retrieveBrand(brand,query,group,env,brands,fetcher=fetch){
  return {items:[],method:'未完成',errors,requiresConnection:!env.FIRECRAWL_API_KEY&&!env.TAVILY_API_KEY};
 }
 
+export function rankSearchCandidates(items,intent){
+ const definitions=(intent.features||[]).map(id=>SEARCH_FEATURES.find(f=>f.id===id)).filter(Boolean);
+ const score=item=>{
+  let pathname='';try{pathname=decodeURIComponent(new URL(item.url).pathname).replaceAll('-',' ')}catch{}
+  const identity=[item.title,item.productType,item.type,pathname].filter(Boolean).join(' ');
+  // Descriptions often recommend other garments. Use identity for retrieval
+  // priority; lack of a term is unknown, never evidence of visual absence.
+  const hits=definitions.filter(f=>f.match.test(identity));
+  const excluded=(intent.excludedFeatures||[]).some(id=>SEARCH_FEATURES.find(f=>f.id===id)?.match.test(identity));
+  return (excluded?-1000:0)+(definitions.length&&hits.length===definitions.length?100:0)+hits.reduce((n,f)=>n+(f.kind==='style'?1:4),0);
+ };
+ return items.map((item,index)=>({item,index,score:score(item)})).sort((a,b)=>b.score-a.score||a.index-b.index).map(row=>row.item);
+}
 export async function searchBrand(brand,query,group,env,brands,fetcher=fetch){const intent=parseSearchIntent(query,group);const indexed=brand.enabled&&brand.groups.includes(group)&&env.catalogItems?await env.catalogItems(brand):[];
- const matching=indexed.map(item=>qualityCheck(item,query,group)).filter(result=>result.accept).map(result=>result.item);
+ const matching=rankSearchCandidates(indexed.map(item=>qualityCheck(item,query,group)).filter(result=>result.accept).map(result=>result.item),intent);
  const raw=matching.length?{items:matching.slice(0,80),method:'本机官网商品索引',errors:[]}:await retrieveBrand(brand,query,group,env,brands,fetcher);const checked=raw.items.map(p=>qualityCheck(p,query,group));return {...raw,items:checked.filter(p=>p.accept).map(p=>p.item),excluded:checked.filter(p=>!p.accept).map(p=>p.reason),intent};}
